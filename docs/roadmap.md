@@ -18,7 +18,9 @@
 
 ## Дальше
 
-Состояние на 12 декабря 2026. Сделано: уборка документации, `CLAUDE.md`, ветка `development`, [исследование вставки и языка](research/insertion-and-language.md). В отдельной ветке ждут вливания LICENSE, THIRD-PARTY, CHANGELOG и новый README.
+Состояние на 12 декабря 2026. Сделано: уборка документации, `CLAUDE.md`, ветка `development`, [исследование вставки и языка](research/insertion-and-language.md). Влиты LICENSE, THIRD-PARTY, CHANGELOG и новый README.
+
+Проверка на Poco X7 Pro (Android 17, HyperOS 4), живой микрофон, debug APK, собранный на Linux 12 декабря 2026 (проверял пользователь вручную, логи не снимались): вставка работает в Telegram, Max, Профи.ру, в YouDo в поле суммы (продиктованное «3000» вставлено цифрами) и в откликах. Не вставляется в Firefox и в чате YouDo с конкретным пользователем: текст распознаётся, плашка держится 1–2 секунды и исчезает, в поле ничего не появляется.
 
 0. **Выполнено 12 декабря 2026.** **Окружение на Linux и телефон.** Инструменты ставятся, шаги записываются в [setup-linux.md](setup-linux.md), включая подключение Poco по USB через VMware. Готово, когда debug APK собран и поставлен на Poco X7 Pro (Android 17, HyperOS 4) через `adb -s <serial> install -r`.
 1. Перенести тесты в Gradle/JUnit (`app/src/test`), чтобы всё проверялось одной командой `./gradlew test`. Самописный `HistoryChecks` заменить на AndroidX Test.
