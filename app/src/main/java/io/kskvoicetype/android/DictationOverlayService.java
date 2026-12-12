@@ -253,16 +253,9 @@ public final class DictationOverlayService extends AccessibilityService {
         String sessionId = UUID.randomUUID().toString();
         editorTarget = editor;
         pendingFinal = completion;
-        button.setLevel(0);
+        button.setRecording(true);
         clearDraft();
         recording = service.capture(new AudioCapture.Listener() {
-            @Override
-            public void onLevel(AudioCapture.Session session, float rms) {
-                if (recording == session) {
-                    button.setLevel(rms);
-                }
-            }
-
             @Override
             public void onDraft(AudioCapture.Session session, String text) {
                 if (displayed == session) {
@@ -288,7 +281,7 @@ public final class DictationOverlayService extends AccessibilityService {
                 }
                 if (recording == session) {
                     recording = null;
-                    button.setLevel(-1);
+                    button.setRecording(false);
                 }
                 if (displayed != session) {
                     return;
@@ -391,7 +384,7 @@ public final class DictationOverlayService extends AccessibilityService {
         if (recording != null) {
             recording.stop();
             recording = null;
-            button.setLevel(-1);
+            button.setRecording(false);
         }
         return gesture.end();
     }
@@ -564,7 +557,7 @@ public final class DictationOverlayService extends AccessibilityService {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path surface = new Path();
         private final Drawable icon = getDrawable(R.drawable.ic_brand_microphone);
-        private float level = -1;
+        private boolean recordingNow;
 
         MicButton() {
             super(new ContextThemeWrapper(DictationOverlayService.this,
@@ -572,12 +565,12 @@ public final class DictationOverlayService extends AccessibilityService {
             setContentDescription("Микрофон KskVoiceType");
         }
 
-        void setLevel(float value) {
-            if ((level < 0) != (value < 0)) {
-                setContentDescription(value < 0 ? "Микрофон KskVoiceType" : "Идёт запись KskVoiceType");
+        void setRecording(boolean value) {
+            if (recordingNow != value) {
+                recordingNow = value;
+                setContentDescription(value ? "Идёт запись KskVoiceType" : "Микрофон KskVoiceType");
+                invalidate();
             }
-            level = value;
-            invalidate();
         }
 
         @Override
@@ -606,16 +599,8 @@ public final class DictationOverlayService extends AccessibilityService {
             canvas.drawCircle(center, center, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(ringWidth);
-            paint.setColor(getColor(level < 0 ? R.color.brand_primary : R.color.brand_recording));
+            paint.setColor(getColor(recordingNow ? R.color.brand_recording : R.color.brand_primary));
             canvas.drawCircle(center, center, ringRadius, paint);
-            if (level >= 0) {
-                float extent = Math.min(1, level * 5) * 360;
-                float meterRadius = ringRadius - 2 * ringWidth;
-                float inset = center - meterRadius;
-                paint.setColor(getColor(R.color.brand_primary));
-                canvas.drawArc(inset, inset, center + meterRadius, center + meterRadius,
-                        -90, extent, false, paint);
-            }
             int middle = Math.round(center);
             int iconSize = size(R.dimen.mic_icon_size);
             int iconStart = middle - iconSize / 2;
