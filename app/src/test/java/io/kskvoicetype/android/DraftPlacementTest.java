@@ -24,6 +24,28 @@ public final class DraftPlacementTest {
                 rightX, 405, buttonSize, buttonSize, gap, width, 100);
         assertEquals(new DraftPlacement(44, 360, 280, 100), rightButton);
         width = DraftPlacement.width(left, 168, 63, buttonSize, gap, 280);
-        assertEquals(47, width);
+        assertEquals(39, width);
+    }
+
+    @Test
+    public void keepsGapFromScreenEdgeWhenSpaceIsShort() {
+        int left = 0;
+        int right = 400;
+        int gap = 8;
+        int buttonSize = 56;
+        // Кнопка в четверти от правого края: слева места меньше 280.
+        int buttonX = 250;
+        int width = DraftPlacement.width(left, right, buttonX, buttonSize, gap, 280);
+        var placement = DraftPlacement.beside(left, 0, right, 800,
+                buttonX, 300, buttonSize, buttonSize, gap, width, 100);
+        assertEquals(left + gap, placement.x());
+        assertEquals(buttonX - gap, placement.x() + placement.width());
+        // Зеркально: кнопка ближе к левому краю.
+        buttonX = 94;
+        width = DraftPlacement.width(left, right, buttonX, buttonSize, gap, 280);
+        placement = DraftPlacement.beside(left, 0, right, 800,
+                buttonX, 300, buttonSize, buttonSize, gap, width, 100);
+        assertEquals(buttonX + buttonSize + gap, placement.x());
+        assertEquals(right - gap, placement.x() + placement.width());
     }
 }
