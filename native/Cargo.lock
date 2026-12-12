@@ -3,12 +3,12 @@
 version = 4
 
 [[package]]
-name = "tinyasr"
-version = "0.1.0"
-
-[[package]]
-name = "wav-stand"
+name = "kskasr"
 version = "0.1.0"
 dependencies = [
  "tinyasr",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"

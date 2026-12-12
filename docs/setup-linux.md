@@ -6,7 +6,7 @@
 
 | Компонент | Версия | Где |
 | --- | --- | --- |
-| BellSoft Liberica JDK | `25.0.2+12-LTS` (другую `app/build.gradle` не примет) | `~/.local/opt/jdk-25.0.2` |
+| BellSoft Liberica JDK | `25.0.2+12-LTS` (`app/build.gradle` примет любой JDK 17 и новее) | `~/.local/opt/jdk-25.0.2` |
 | Android SDK Command-line Tools | 22.0 | `~/Android/Sdk/cmdline-tools/latest` |
 | Platform-Tools (ADB) | 37.0.3 | `~/Android/Sdk/platform-tools` |
 | Platform, Build-Tools | `android-36`, `36.0.0` | `~/Android/Sdk` |
@@ -118,7 +118,7 @@ cargo fetch --locked --manifest-path native/Cargo.toml
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`. Проверка состава — должны быть `libwav_stand.so` для `arm64-v8a` и `x86_64` и файлы `assets/*.gzip`:
+APK: `app/build/outputs/apk/debug/app-debug.apk`. Проверка состава — должны быть `libkskasr.so` для `arm64-v8a` и `x86_64` файлы `assets/*.gzip` и, в отладочной сборке, `assets/ru.wav`:
 
 ```bash
 unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/|assets/'
@@ -189,7 +189,7 @@ adb -s <serial> shell am start -n io.kskvoicetype.android/.MainActivity
 ### Журнал
 
 ```bash
-adb -s <serial> logcat -d -s KskMicOverlay KskMicCapture KskMicAsr KskEditorTarget KskWavStand | tail -50
+adb -s <serial> logcat -d -s KskMicOverlay KskMicCapture KskMicAsr KskEditorTarget KskMain | tail -50
 ```
 
 Если приложение падает при запуске:

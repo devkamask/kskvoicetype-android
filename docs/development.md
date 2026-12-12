@@ -12,10 +12,10 @@
 
 | Где начать | За что отвечает этот код |
 | --- | --- |
-| [MainActivity.java](../app/src/main/java/io/kskvoicetype/android/MainActivity.java) | Показывает историю, меняет лимит и копирует выбранную фразу. Здесь же находятся переключатель режима, настройки службы и WAV-стенд. |
+| [MainActivity.java](../app/src/main/java/io/kskvoicetype/android/MainActivity.java) | Показывает историю, меняет лимит и копирует выбранную фразу. Здесь же находятся переключатель режима, настройки службы и, только в отладочной сборке, WAV-стенд. |
 | [BrandViews.java](../app/src/main/java/io/kskvoicetype/android/BrandViews.java) | Собирает карточки и три вида кнопок. Здесь заданы обводка, обратная связь при нажатии, фокус и выключенное состояние. |
 | [brand_colors.xml](../app/src/main/res/values/brand_colors.xml), [brand_dimensions.xml](../app/src/main/res/values/brand_dimensions.xml) и [brand_styles.xml](../app/src/main/res/values/brand_styles.xml) | Нативные ресурсы для цветов, отступов, скруглений и типографики. Значения перенесены из дизайн-системы kamask.ru v0.2. Для Android используются системные шрифты. |
-| [PcmWav.java](../app/src/main/java/io/kskvoicetype/android/PcmWav.java) | Читает блоки RIFF/WAVE, проверяет PCM16, моно и 16 кГц, переводит знаковые отсчёты в float. Вход для повторяемого опыта — [ru.wav](../app/src/main/assets/ru.wav). |
+| [PcmWav.java](../app/src/main/java/io/kskvoicetype/android/PcmWav.java) | Читает блоки RIFF/WAVE, проверяет PCM16, моно и 16 кГц, переводит знаковые отсчёты в float. Вход для повторяемого опыта — [ru.wav](../app/src/debug/assets/ru.wav), он входит только в отладочную сборку. |
 | [LocalRecognition.java](../app/src/main/java/io/kskvoicetype/android/LocalRecognition.java) и [jni.c](../native/jni.c) | Распаковывают и загружают модели один раз на процесс. JNI передаёт блоки моно `f32` и возвращает снимки текста в UTF-16. Java владеет дескриптором отдельной сессии и закрывает его при финализации или ошибке. |
 | [lib.rs](../native/src/lib.rs) | Загружает модели, создаёт сессию tinyasr и собирает события в текст. Здесь искать причину, если звук верен, но при исправлении гипотезы дублируются слова. |
 | [prepare-tinyasr.ps1](../scripts/prepare-tinyasr.ps1) и [app/build.gradle](../app/build.gradle) | Подготовка проверенных весов, сборка библиотек по ABI и включение ресурсов в APK. Версия Rust задана в [rust-toolchain.toml](../rust-toolchain.toml), зависимости — в [Cargo.lock](../native/Cargo.lock). |
