@@ -15,7 +15,7 @@
     <color name="brand_recording">#B4560F</color>
     <color name="brand_ripple">#29128490</color>
     <color name="brand_ripple_on_primary">#33FFFFFF</color>
-    <!-- 0xCC is 80% alpha. -->
-    <color name="mic_background">#CCFFFFFF</color>
+    <!-- 0x80 is 50% alpha. -->
+    <color name="mic_background">#80FFFFFF</color>
     <color name="mic_shadow">#660B1E21</color>
 </resources>
