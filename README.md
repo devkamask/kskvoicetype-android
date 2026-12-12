@@ -35,7 +35,7 @@
 
 ## Сборка из исходников
 
-Для сборки нужны Git, PowerShell (`pwsh`), JDK BellSoft Liberica 25.0.2, Android SDK с NDK и Rust с целями для `arm64-v8a` и `x86_64`. Из корня репозитория:
+Для сборки нужны Git, PowerShell (`pwsh`), JDK 17 или новее, Android SDK с NDK и Rust с целями для `arm64-v8a` и `x86_64`. Из корня репозитория:
 
 ```sh
 pwsh ./scripts/prepare-tinyasr.ps1

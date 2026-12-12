@@ -2,9 +2,9 @@ plugins {
     id 'com.android.application' version '9.0.1'
 }
 
-if (System.getProperty('java.runtime.version') != '25.0.2+12-LTS'
-        || System.getProperty('java.vendor') != 'BellSoft') {
-    throw new GradleException('Set JAVA_HOME to BellSoft Liberica JDK 25.0.2+12-LTS.')
+// Минимум для AGP 9.0 и Gradle 9.2.
+if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_17)) {
+    throw new GradleException('Set JAVA_HOME to JDK 17 or newer.')
 }
 
 def nativeMinSdk = 33
@@ -12,7 +12,7 @@ def nativeNdkVersion = '28.2.13676358'
 def targets = ['x86_64': 'x86_64-linux-android', 'arm64-v8a': 'aarch64-linux-android']
 def rustProject = rootProject.file('native')
 def tinyasr = rootProject.file('.local/tinyasr')
-def nativeOutput = layout.buildDirectory.dir('generated/stand/jniLibs')
+def nativeOutput = layout.buildDirectory.dir('generated/kskasr/jniLibs')
 def modelOutput = rootProject.file('.local/stand-assets')
 def host = System.getProperty('os.name').toLowerCase(Locale.ROOT)
 def windows = host.startsWith('windows')
@@ -34,6 +34,10 @@ android {
         ndk.abiFilters.addAll(targets.keySet())
     }
 
+    buildFeatures {
+        buildConfig true
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
@@ -46,7 +50,7 @@ android {
 }
 
 def androidSdk = androidComponents.sdkComponents.sdkDirectory
-def standNative = tasks.register('buildStandNative') {
+def asrNative = tasks.register('buildAsrNative') {
     inputs.files(fileTree(rustProject) { exclude 'target/**' }, fileTree(tinyasr) {
         exclude 'models/**'
     }, fileTree(modelOutput), rootProject.file('rust-toolchain.toml'))
@@ -73,8 +77,8 @@ def standNative = tasks.register('buildStandNative') {
                         '--target', target, '--target-dir', cargoTarget
             }.result.get()
 
-            def library = new File(cargoTarget, "${target}/release/libwav_stand.a")
-            def output = nativeOutput.get().file("${abi}/libwav_stand.so").asFile
+            def library = new File(cargoTarget, "${target}/release/libkskasr.a")
+            def output = nativeOutput.get().file("${abi}/libkskasr.so").asFile
             output.parentFile.mkdirs()
             providers.exec {
                 commandLine clang, "--target=${target}${nativeMinSdk}",
@@ -93,4 +97,4 @@ dependencies {
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }
 
-tasks.named('preBuild').configure { dependsOn standNative }
+tasks.named('preBuild').configure { dependsOn asrNative }

@@ -21,7 +21,7 @@ final class LocalRecognition implements AutoCloseable {
         if (prepared) {
             return;
         }
-        System.loadLibrary("wav_stand");
+        System.loadLibrary("kskasr");
         Path models = context.getFilesDir().toPath().resolve("models-e4faba513");
         Files.createDirectories(models);
         unpack(context.getAssets(), models, "en-ru-uk.tzf");
