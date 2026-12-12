@@ -1,0 +1,90 @@
+plugins {
+    id 'com.android.application' version '9.0.1'
+}
+
+if (System.getProperty('java.runtime.version') != '25.0.2+12-LTS'
+        || System.getProperty('java.vendor') != 'BellSoft') {
+    throw new GradleException('Set JAVA_HOME to BellSoft Liberica JDK 25.0.2+12-LTS.')
+}
+
+def nativeMinSdk = 33
+def nativeNdkVersion = '28.2.13676358'
+def targets = ['x86_64': 'x86_64-linux-android', 'arm64-v8a': 'aarch64-linux-android']
+def rustProject = rootProject.file('native')
+def tinyasr = rootProject.file('.local/tinyasr')
+def nativeOutput = layout.buildDirectory.dir('generated/stand/jniLibs')
+def modelOutput = rootProject.file('.local/stand-assets')
+def host = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def windows = host.startsWith('windows')
+def hostTag = windows ? 'windows-x86_64' : host.startsWith('mac') ? 'darwin-x86_64' : 'linux-x86_64'
+
+android {
+    namespace 'io.kskvoicetype.android'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    ndkVersion nativeNdkVersion
+
+    defaultConfig {
+        applicationId 'io.kskvoicetype.android'
+        minSdk nativeMinSdk
+        targetSdk 36
+        versionCode 1
+        versionName '0.1.0'
+        testInstrumentationRunner 'io.kskvoicetype.android.HistoryChecks'
+        ndk.abiFilters.addAll(targets.keySet())
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets.main {
+        assets.srcDir(modelOutput)
+        jniLibs.srcDir(nativeOutput.get().asFile)
+    }
+}
+
+def androidSdk = androidComponents.sdkComponents.sdkDirectory
+def standNative = tasks.register('buildStandNative') {
+    inputs.files(fileTree(rustProject) { exclude 'target/**' }, fileTree(tinyasr) {
+        exclude 'models/**'
+    }, fileTree(modelOutput), rootProject.file('rust-toolchain.toml'))
+    inputs.property('targets', targets)
+    inputs.property('ndkVersion', nativeNdkVersion)
+    inputs.property('minSdk', nativeMinSdk)
+    outputs.dir(nativeOutput)
+
+    doLast {
+        if (!new File(tinyasr, 'Cargo.toml').isFile()
+                || !new File(modelOutput, 'en-ru-uk.tzf.gzip').isFile()
+                || !new File(modelOutput, 'silero_vad.onnx.gzip').isFile()
+                || !new File(modelOutput, 'tinyasr-LICENSE.txt').isFile()) {
+            throw new GradleException('Run scripts/prepare-tinyasr.ps1 before assembling the APK.')
+        }
+        def ndk = androidSdk.get().dir("ndk/${nativeNdkVersion}").asFile
+        def clangName = windows ? 'clang.exe' : 'clang'
+        def clang = new File(ndk, "toolchains/llvm/prebuilt/${hostTag}/bin/${clangName}")
+        def cargoTarget = layout.buildDirectory.dir('cargo').get().asFile
+        targets.each { abi, target ->
+            providers.exec {
+                workingDir rustProject
+                commandLine 'cargo', 'build', '--release', '--locked', '--offline',
+                        '--target', target, '--target-dir', cargoTarget
+            }.result.get()
+
+            def library = new File(cargoTarget, "${target}/release/libwav_stand.a")
+            def output = nativeOutput.get().file("${abi}/libwav_stand.so").asFile
+            output.parentFile.mkdirs()
+            providers.exec {
+                commandLine clang, "--target=${target}${nativeMinSdk}",
+                        '-shared', '-fPIC', '-O2', '-Wall', '-Wextra', '-Werror',
+                        '-Wl,--no-undefined', '-Wl,--exclude-libs,ALL', '-Wl,-z,max-page-size=16384',
+                        new File(rustProject, 'jni.c'), library, '-ldl', '-lm', '-llog',
+                        '-o', output
+            }.result.get()
+        }
+    }
+}
+
+tasks.named('preBuild').configure { dependsOn standNative }

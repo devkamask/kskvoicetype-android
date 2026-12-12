@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dictation_accessibility_description">Показывает кнопку микрофона рядом с полем ввода. Служба проверяет поле и выделение, чтобы вставить текст после диктовки.</string>
+</resources>

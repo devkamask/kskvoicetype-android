@@ -1,0 +1,7 @@
+{
+    "recommendations": [
+        "redhat.java",
+        "rust-lang.rust-analyzer",
+        "ms-vscode.cpptools"
+    ]
+}

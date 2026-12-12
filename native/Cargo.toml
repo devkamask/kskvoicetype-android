@@ -1,0 +1,16 @@
+[package]
+name = "wav-stand"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+tinyasr = { path = "../.local/tinyasr" }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = "thin"

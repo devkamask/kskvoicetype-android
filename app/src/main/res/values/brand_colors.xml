@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Native palette from kamask.ru design system v0.2. -->
+    <color name="brand_surface">#FFFFFF</color>
+    <color name="brand_background">#F5F8F8</color>
+    <color name="brand_border">#D3DCDE</color>
+    <color name="brand_disabled">#E9EFF0</color>
+    <color name="brand_text">#0B1E21</color>
+    <color name="brand_text_muted">#4A5A5E</color>
+    <color name="brand_heading">#06373E</color>
+    <color name="brand_primary">#0F6F7A</color>
+    <color name="brand_primary_tint">#E8F6F8</color>
+    <color name="brand_teal">#128490</color>
+    <color name="brand_orange">#DB7020</color>
+    <color name="brand_recording">#B4560F</color>
+    <color name="brand_ripple">#29128490</color>
+    <color name="brand_ripple_on_primary">#33FFFFFF</color>
+    <!-- 0xE6 is the nearest 8-bit alpha to 90%. -->
+    <color name="mic_background">#E6FFFFFF</color>
+    <color name="mic_shadow">#660B1E21</color>
+</resources>
