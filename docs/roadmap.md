@@ -20,7 +20,7 @@
 
 Состояние на 12 декабря 2026. Сделано: уборка документации, `CLAUDE.md`, ветка `development`, [исследование вставки и языка](research/insertion-and-language.md). В отдельной ветке ждут вливания LICENSE, THIRD-PARTY, CHANGELOG и новый README.
 
-0. **Окружение на Linux и телефон.** Инструменты ставятся, шаги записываются в [setup-linux.md](setup-linux.md), включая подключение Poco по USB через VMware. Готово, когда debug APK собран и поставлен на Poco X7 Pro (Android 17, HyperOS 4) через `adb -s <serial> install -r`.
+0. **Выполнено 12 декабря 2026.** **Окружение на Linux и телефон.** Инструменты ставятся, шаги записываются в [setup-linux.md](setup-linux.md), включая подключение Poco по USB через VMware. Готово, когда debug APK собран и поставлен на Poco X7 Pro (Android 17, HyperOS 4) через `adb -s <serial> install -r`.
 1. Перенести тесты в Gradle/JUnit (`app/src/test`), чтобы всё проверялось одной командой `./gradlew test`. Самописный `HistoryChecks` заменить на AndroidX Test.
 2. Добавить логи в «тихие» места отказа вставки (A, G, K и `onStartInput` из раздела 1.4 [разбора](research/insertion-and-language.md)) и снять журнал на Poco: Firefox из виджета поиска, чат YouDo, для сравнения Telegram.
 3. Исправить вставку по [разбору](research/insertion-and-language.md):
