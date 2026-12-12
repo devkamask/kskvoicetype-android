@@ -27,7 +27,6 @@ final class AudioCapture {
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
     interface Listener {
-        void onLevel(Session session, float rms);
         void onDraft(Session session, String text);
         void onFinished(Session session, String text, boolean failed);
     }
@@ -115,7 +114,6 @@ final class AudioCapture {
                 throw new IllegalStateException("AudioRecord did not start");
             }
             startedAt = SystemClock.elapsedRealtime();
-            long nextLevel = startedAt;
             short[] block = new short[BLOCK];
             while (!session.stopped.get()) {
                 int count = record.read(block, 0, block.length, AudioRecord.READ_BLOCKING);
@@ -142,15 +140,6 @@ final class AudioCapture {
                 session.audio.add(pcm);
                 float rms = (float) (Math.sqrt((double) sumSquares / count) / 32768);
                 maxRms = Math.max(maxRms, rms);
-                long now = SystemClock.elapsedRealtime();
-                if (now >= nextLevel) {
-                    main.post(() -> {
-                        if (!session.stopped.get()) {
-                            listener.onLevel(session, rms);
-                        }
-                    });
-                    nextLevel = now + 100;
-                }
             }
         } catch (RuntimeException error) {
             failed = !session.stopped.get();
