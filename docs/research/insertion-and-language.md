@@ -95,7 +95,7 @@ Ramblr ближе всего к нам. В его коде ([AccessibilityTextDe
 | C | там же | Пакет редактора ≠ пакет узла, или тип ввода — пароль | `unavailable reason=editor_mismatch` | Для чужих WebView и Custom Tabs пакеты бывают разными. Сверять по самому узлу (`isFocused`, `isEditable`), а не по пакету |
 | D | `readSelection()` | Нет соединения | `unavailable reason=no_connection` | Как в B |
 | E | там же | `getSurroundingText` вернул `null` | `unavailable reason=no_surrounding_text` | Как в B |
-| F | там же | Смещение `offset < 0` | `unavailable reason=no_selection_offset` | **См. разбор ниже.** Сверять курсор по `node.getTextSelectionStart/End()` и по тексту до курсора, а не отказывать |
+| F | там же | Смещение `offset < 0` | Отказа больше нет; было `unavailable reason=no_selection_offset` | **Исправлено, см. «Что сделано» ниже** |
 | G | там же | В полученном тексте есть span с `SPAN_COMPOSING`, или позиции выделения вне текста | `unavailable reason=composing_span` / `selection_out_of_text` | Как в A |
 | H | там же | Выделение из `getSurroundingText` ≠ выделение узла | `unavailable reason=selection_mismatch` | Доверять соединению: курсор берётся из него. Узел у WebView и Compose часто отдаёт `-1` или отстаёт |
 | I | `onStartInput` / `onFinishInput` | Приложение перезапустило ввод в том же поле (`restarting = true`) или фокус ушёл | `KskMicOverlay: insertion canceled reason=input_started` / `input_finished` | Не отменять при `restarting == true` в том же пакете. При вставке брать **свежее** `getCurrentInputConnection()` и сверять поле |
@@ -114,6 +114,25 @@ Ramblr ближе всего к нам. В его коде ([AccessibilityTextDe
 - **Факт:** поля на страницах сайтов в Firefox (GeckoView) наследуют `BaseInputConnection` ([GeckoInputConnection.java](https://github.com/mozilla-firefox/firefox/blob/main/mobile/android/geckoview/src/main/java/org/mozilla/geckoview/GeckoInputConnection.java)). Chromium переопределяет метод через `TextInputState` ([ThreadedInputConnection.java](https://github.com/chromium/chromium/blob/main/content/public/android/java/src/org/chromium/content/browser/input/ThreadedInputConnection.java)), какой offset он отдаёт — не проверено.
 - **Факт:** поля Jetpack Compose (`StatelessInputConnection`, `RecordingInputConnection` в [androidx](https://github.com/androidx/androidx/tree/androidx-main/compose/foundation/foundation/src/androidMain/kotlin/androidx/compose/foundation/text/input/internal)) реализуют `InputConnection` напрямую и этот метод не переопределяют.
 - **Догадка, высокая вероятность:** в любом поле на Compose наш `readSelection()` всегда отказывает с `no_selection_offset`.
+
+#### Что сделано для случая F
+
+Прогон с логами на Poco X7 Pro (Android 17) 12 декабря 2026 подтвердил отказ `no_selection_offset` в адресной строке Firefox (`inputType=0x200011`) и в чате YouDo (`inputType=0x2c001`). В Telegram вставка работает, но узел и там отдаёт `getTextSelectionStart/End() == -1`, поэтому рассчитывать только на выделение узла нельзя.
+
+Теперь `readSelection()` при `offset < 0` не отказывает, а определяет смещение так (поле `offsetSource` в логе):
+
+| `offsetSource` | Когда | Что сверяется |
+|---|---|---|
+| `connection` | `SurroundingText` отдал смещение (обычный `EditText`, Telegram) | Как раньше: абсолютные позиции, текст вокруг курсора, выделение |
+| `node` | Узел отдал выделение той же длины, и оно не раньше начала прочитанного куска | Абсолютные позиции: смещение вычислено из узла |
+| `empty` | Узел не помог, окно текста пустое | Абсолютные позиции при смещении `0` |
+| `unknown` | Всё остальное | Тот же узел, тот же текст вокруг курсора (по 32 символа с каждой стороны), то же относительное выделение |
+
+Если узел отдаёт выделение другой длины или раньше начала куска, это по-прежнему отказ `selection_mismatch`.
+
+При `unknown` `onUpdateSelection` отменяет вставку только при начале набора (composing): позиции из него сравнить не с чем. Сдвиг курсора ловит сверка перед `commitText`. **Остаточный риск:** если за время записи курсор переехал в место того же поля, где по 32 символа слева и справа совпадают дословно, сверка этого не заметит.
+
+Живой диктовкой в Firefox и YouDo исправление ещё не проверено.
 
 #### Случай 1. Firefox из виджета поиска
 
@@ -310,9 +329,9 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 |---|---|---|
 | `unavailable reason=no_editor` / `no_connection` / `no_surrounding_text` | Служба не подключена к вводу поля | B, D, E |
 | `unavailable reason=editor_mismatch editorPackage=… nodePackage=… inputType=…` | Другой пакет редактора (WebView, Custom Tabs) или тип ввода | C |
-| `unavailable reason=no_selection_offset` | Поле Compose или подобное. Нужна сверка курсора по узлу | F |
 | `unavailable reason=composing_span span=… len=…` / `selection_out_of_text sel=… len=…` | В тексте идёт набор или выделение вне куска | G |
 | `unavailable reason=selection_mismatch connection=[…] nodeSelection=…` | Узел отдаёт другое выделение | H |
+| `offsetSource=connection\|node\|empty\|unknown` внутри `captured=[…]`, `current=[…]`, `after commit` | Откуда взято смещение; при `unknown` `offset=-1` и `expectedCursor=unknown` | F |
 | `recheck sameNode=… captured=[…] current=[…] sameText=… nodeSelection=…` | Сверка перед вставкой | M, если что-то отличается |
 | `after commit inserted=true …` | Текст стоит перед курсором | Вставка дошла |
 | `after commit inserted=false committedLength=… offset=… sel=… len=… expectedCursor=…` | Текста перед курсором нет | N, если курсор (`offset` + начало `sel`) и `len` не выросли. Приложение могло и само изменить текст: проверь на глаз |
@@ -325,7 +344,7 @@ adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 ## Что предлагаю сделать в проекте
 
 1. **Снять логи на телефоне** по разделу «Как диагностировать на телефоне»: Firefox из виджета, чат YouDo и для сравнения Telegram. Сначала добавить строки лога в тихие места (A, G, K в таблице 1.4) и в `onStartInput` (`restarting`, `info.packageName`). Риск нулевой, без этого причины не различить.
-2. **Сверка курсора при `offset == -1`** (случай F, самая вероятная причина для Firefox и полей на Compose). В `readSelection()` брать позицию из `node.getTextSelectionStart/End()` и сверять с длиной текста до курсора. Если узел выделение не отдаёт, вставлять только в пустое поле. Риск низкий: вставка идёт тем же `commitText` в то же соединение.
+2. **Сверка курсора при `offset == -1`** (случай F, самая вероятная причина для Firefox и полей на Compose). В `readSelection()` брать позицию из `node.getTextSelectionStart/End()` и сверять с длиной текста до курсора. Если узел выделение не отдаёт, вставлять только в пустое поле. Риск низкий: вставка идёт тем же `commitText` в то же соединение. **Сделано**, см. «Что сделано для случая F».
 3. **Не отменять вставку при перезапуске ввода в том же поле** (случай I). В `onStartInput` учитывать `restarting` и пакет. В `insertFinal()` брать свежее `getCurrentInputConnection()` и проверять, что поле то же. Риск средний: нужно не вставить текст в другое поле. Проверки узла и выделения остаются.
 4. **Запасной путь, как у Wispr** (случаи B–E, N). Если прямая вставка невозможна, положить текст в буфер с `EXTRA_IS_SENSITIVE` и показать на пузыре кнопку «Вставить» или уведомление. История уже есть. Риск низкий: буфер меняется только по видимому действию.
 5. **Проверка после вставки** (случай N): прочитать `getSurroundingText` и убедиться, что текст появился. Иначе — запасной путь из п. 4. Риск низкий.
