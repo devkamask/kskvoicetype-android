@@ -90,22 +90,22 @@ Ramblr ближе всего к нам. В его коде ([AccessibilityTextDe
 
 | № | Место в коде | Условие отказа | Строка в логе | Запасной способ |
 |---|---|---|---|---|
-| A | `captureEditor()` | Во время нажатия в поле идёт набор (`composing`) | **Нет строки.** Потом только `insertion skipped reason=editor_or_microphone_unavailable` | `commitText` сам фиксирует текущий набор ([документация](https://developer.android.com/reference/android/accessibilityservice/InputMethod.AccessibilityInputConnection)). Можно запоминать редактор и при наборе, а курсор сверять после него |
+| A | `captureEditor()` | Во время нажатия в поле идёт набор (`composing`) | `editor not captured reason=composing` | `commitText` сам фиксирует текущий набор ([документация](https://developer.android.com/reference/android/accessibilityservice/InputMethod.AccessibilityInputConnection)). Можно запоминать редактор и при наборе, а курсор сверять после него |
 | B | `EditorTarget.capture()` | `getCurrentInputEditorInfo() == null`: служба не подключена к вводу этого поля | `KskEditorTarget: unavailable reason=no_editor` | `ACTION_SET_TEXT` по узлу (если текст поля читается целиком) или буфер + кнопка «Вставить» |
 | C | там же | Пакет редактора ≠ пакет узла, или тип ввода — пароль | `unavailable reason=editor_mismatch` | Для чужих WebView и Custom Tabs пакеты бывают разными. Сверять по самому узлу (`isFocused`, `isEditable`), а не по пакету |
 | D | `readSelection()` | Нет соединения | `unavailable reason=no_connection` | Как в B |
 | E | там же | `getSurroundingText` вернул `null` | `unavailable reason=no_surrounding_text` | Как в B |
 | F | там же | Смещение `offset < 0` | `unavailable reason=no_selection_offset` | **См. разбор ниже.** Сверять курсор по `node.getTextSelectionStart/End()` и по тексту до курсора, а не отказывать |
-| G | там же | В полученном тексте есть span с `SPAN_COMPOSING`, или позиции выделения вне текста | **Нет строки** (метод молча возвращает `null`) | Как в A |
+| G | там же | В полученном тексте есть span с `SPAN_COMPOSING`, или позиции выделения вне текста | `unavailable reason=composing_span` / `selection_out_of_text` | Как в A |
 | H | там же | Выделение из `getSurroundingText` ≠ выделение узла | `unavailable reason=selection_mismatch` | Доверять соединению: курсор берётся из него. Узел у WebView и Compose часто отдаёт `-1` или отстаёт |
 | I | `onStartInput` / `onFinishInput` | Приложение перезапустило ввод в том же поле (`restarting = true`) или фокус ушёл | `KskMicOverlay: insertion canceled reason=input_started` / `input_finished` | Не отменять при `restarting == true` в том же пакете. При вставке брать **свежее** `getCurrentInputConnection()` и сверять поле |
 | J | `onUpdateSelection` | Курсор сдвинулся или клавиатура начала набор | `insertion canceled reason=selection_changed` | Срабатывает и на автодополнение. Повторно читать выделение при вставке, а не отменять сразу |
-| K | `onAccessibilityEvent`, `setTarget()`, `ACTION_CANCEL` | Фокус на другом узле, найдено другое поле, система отменила касание | **Нет строки** | Только лог, чтобы видеть причину |
+| K | `onAccessibilityEvent`, `setTarget()`, `ACTION_CANCEL` | Фокус на другом узле, найдено другое поле, система отменила касание | `insertion canceled reason=view_focused` / `target_changed` / `action_cancel` | Только лог, чтобы видеть причину |
 | L | `insertFinal()` | Нет редактора, есть набор, сменились режим микрофона или аудио | `insertion skipped reason=editor_or_microphone_unavailable` | Причина — выше по логу (A–H) |
 | M | там же | Узел или выделение изменились с начала записи | `insertion skipped reason=editor_changed` / `focus_changed` | Повторно захватить редактор при вставке, если поле то же |
 | N | `commitText` | Приложение приняло вызов, но текст не появился (старое соединение после перезапуска ввода, своя обёртка соединения) | `final outcome=SENT`, а текста нет | Прочитать `getSurroundingText` после вставки. Если текста нет — буфер + кнопка «Вставить» |
 
-Тихие места A, G и K стоит снабдить строками лога до следующего прогона. Без них часть случаев выглядит как «ничего не произошло».
+Строки лога для A, G и K добавлены 12 декабря 2026. Как их читать — в разделе «Как диагностировать на телефоне».
 
 #### Какие поля отдают смещение `-1` (случай F)
 
@@ -265,7 +265,7 @@ adb logcat -c
 ```
 
 ```bash
-adb logcat -v time -s KskMicOverlay:V KskEditorTarget:V AndroidRuntime:E | tee ksk-insert.log
+adb logcat -v time -s KskMicOverlay:V KskEditorTarget:V KskMicCapture:V KskMicAsr:I AndroidRuntime:E | tee ksk-insert.log
 ```
 
 2. Воспроизвести один случай: открыть Firefox из виджета, нажать и удерживать кнопку, сказать фразу, отпустить. Затем отдельно — чат YouDo. Между случаями в журнале оставить заметку:
@@ -286,22 +286,39 @@ adb shell dumpsys input_method | grep -E "packageName|inputType|fieldId|mCurEdit
 adb shell uiautomator dump /sdcard/ui.xml && adb pull /sdcard/ui.xml
 ```
 
-5. Как читать журнал. Последняя строка перед `final outcome=...` указывает на причину:
+5. Как читать журнал. Продиктованный текст и текст поля в эти строки не пишутся: только длины, позиции, пакеты, типы полей и причины. Запись `captured=[offset=0 sel=5..5 len=5]` значит: смещение прочитанного куска, выделение внутри него и его длина.
 
-| Что в журнале | Причина (буква из таблицы в 1.4) |
-|---|---|
-| `KskEditorTarget: unavailable reason=no_selection_offset` | F — поле Compose или подобное. Нужна сверка курсора по узлу |
-| `unavailable reason=no_editor` / `no_connection` / `no_surrounding_text` | B, D, E — служба не подключена к вводу поля |
-| `unavailable reason=editor_mismatch` | C — другой пакет редактора (WebView, Custom Tabs) или тип ввода |
-| `unavailable reason=selection_mismatch` | H — узел отдаёт другое выделение |
-| `insertion canceled reason=input_started` / `input_finished` | I — приложение перезапустило ввод |
-| `insertion canceled reason=selection_changed` | J — курсор сдвинулся или начался набор |
-| `insertion skipped reason=editor_or_microphone_unavailable` без строк `KskEditorTarget` перед ним | A или G — набор (composing) в момент нажатия; эти места пока молчат |
-| `insertion skipped reason=editor_changed` / `focus_changed` | M — поле или курсор изменились за время записи |
-| `final outcome=HISTORY_ONLY` без других строк | K — отмена по фокусу или касанию; эти места пока молчат |
-| `final outcome=SENT`, а текста в поле нет | N — приложение молча не приняло `commitText` |
+Ход одной диктовки: `input started` (поле получило фокус) → удержание → `released` (кнопку отпустили) → `recognized length=…` → `recheck …` → `commit length=…` → `final outcome=…` → через 300 мс `after commit …`.
 
-Если журнал не дал ответа, перед следующим прогоном нужно добавить строки лога в тихие места (A, G, K) и в `onStartInput` (значения `restarting` и `info.packageName`).
+| Что в журнале (`KskMicOverlay`) | Когда пишется | Причина (буква из таблицы в 1.4) |
+|---|---|---|
+| `input started restarting=… package=… fieldId=… inputType=…` | Система начала ввод в поле | Справка; во время диктовки — I |
+| `input finished package=… fieldId=… inputType=…` (или `info=none`) | Ввод в поле закончен | То же |
+| `hold ignored reason=no_target` | Удержание есть, а подходящего поля нет | Запись не началась |
+| `blocked reason=record_audio` / `mode_disabled` / `audio_mode` | Запись не началась | Нет разрешения, выключен режим диктовки, идёт звонок |
+| `editor not captured reason=composing` | В поле набор в момент нажатия | A |
+| `insertion canceled reason=<причина>` | Вставка запрещена во время записи. Причины: `input_started`, `input_finished`, `view_focused package=… class=…`, `target_changed next …`, `action_cancel`, `pointer_down`, `audio_mode mode=…`, `screen_off`, `config_changed`, `service_interrupt`, `destroy`, `new_hold` | I, K |
+| `insertion canceled reason=selection_changed captured=[…] old=… new=… composing=… candidates=…` | Курсор сдвинулся или начался набор | J |
+| `draft hidden reason=…` | Плашку убрала отмена (причины те же) или для неё нет места (`no_space`) | — |
+| `press canceled reason=…` | Нажатие отменено до начала записи | K |
+| `focus unavailable root=… package=… class=… editable=… …` (или `node=none`) | Во время диктовки подходящее поле пропало из фокуса | K, M |
+| `recognized length=… failed=… draftShown=…` | Распознавание закончилось. `length=0` — текста нет, плашка убирается сразу. Иначе при `draftShown=true` она гаснет через 1,8 с сама | `failed=true` — ошибка записи или распознавания |
+| `insertion skipped reason=editor_or_microphone_unavailable editor=… composing=… serviceActive=… permission=… audioMode=…` | Отказ перед вставкой | L; при `editor=false` причина выше по журналу (A–H) |
+| `insertion skipped reason=editor_changed` / `focus_changed …` | Поле или курсор изменились за время записи | M |
+
+| Что в журнале (`KskEditorTarget`) | Когда пишется | Причина |
+|---|---|---|
+| `unavailable reason=no_editor` / `no_connection` / `no_surrounding_text` | Служба не подключена к вводу поля | B, D, E |
+| `unavailable reason=editor_mismatch editorPackage=… nodePackage=… inputType=…` | Другой пакет редактора (WebView, Custom Tabs) или тип ввода | C |
+| `unavailable reason=no_selection_offset` | Поле Compose или подобное. Нужна сверка курсора по узлу | F |
+| `unavailable reason=composing_span span=… len=…` / `selection_out_of_text sel=… len=…` | В тексте идёт набор или выделение вне куска | G |
+| `unavailable reason=selection_mismatch connection=[…] nodeSelection=…` | Узел отдаёт другое выделение | H |
+| `recheck sameNode=… captured=[…] current=[…] sameText=… nodeSelection=…` | Сверка перед вставкой | M, если что-то отличается |
+| `after commit inserted=true …` | Текст стоит перед курсором | Вставка дошла |
+| `after commit inserted=false committedLength=… offset=… sel=… len=… expectedCursor=…` | Текста перед курсором нет | N, если курсор (`offset` + начало `sel`) и `len` не выросли. Приложение могло и само изменить текст: проверь на глаз |
+| `after commit reason=no_surrounding_text` или `after commit check failed` | Старое соединение уже не отвечает | N под вопросом: проверь поле на глаз |
+
+`final outcome=HISTORY_ONLY` значит: текст сохранён, но не отправлен. Причина — в строках `insertion canceled` или `insertion skipped`, в `failed=true` или в отсутствии строки `released` перед `recognized`. `final outcome=SENT` значит только «отправили»: дошёл ли текст, показывает `after commit`.
 
 ---
 

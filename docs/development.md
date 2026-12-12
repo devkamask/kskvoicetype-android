@@ -33,6 +33,8 @@
 | [EditorTarget.java](../app/src/main/java/io/kskvoicetype/android/EditorTarget.java) | Запоминает исходный узел, его соединение ввода и выделение с соседним текстом. Перед `commitText` повторно проверяет цель и выделение. |
 | [DictationHistory.java](../app/src/main/java/io/kskvoicetype/android/DictationHistory.java) | Хранит фразы, время, ID сессии и лимит в SQLite. Добавление итога или изменение лимита и удаление старых записей выполняются в одной транзакции. |
 
+Срывы вставки пишутся в logcat под тегами `KskMicOverlay` и `KskEditorTarget` без текста диктовки и поля. Как читать эти строки — в [разделе о диагностике](research/insertion-and-language.md#как-диагностировать-на-телефоне).
+
 ## Куда добавлять следующие функции
 
 WAV и микрофон подают блоки одного формата через `LocalRecognition`. Используй WAV, чтобы повторить ошибку декодирования без микрофона и службы специальных возможностей.
