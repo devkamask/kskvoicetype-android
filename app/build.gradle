@@ -17,6 +17,8 @@ def modelOutput = rootProject.file('.local/stand-assets')
 def host = System.getProperty('os.name').toLowerCase(Locale.ROOT)
 def windows = host.startsWith('windows')
 def hostTag = windows ? 'windows-x86_64' : host.startsWith('mac') ? 'darwin-x86_64' : 'linux-x86_64'
+// Путь к .properties с ключом подписи release. Файл и ключ лежат вне репозитория, см. docs/packaging.md.
+def signingFile = providers.gradleProperty('kskvoicetype.signing').orNull
 
 android {
     namespace 'io.kskvoicetype.android'
@@ -25,13 +27,38 @@ android {
     ndkVersion nativeNdkVersion
 
     defaultConfig {
-        applicationId 'io.kskvoicetype.android'
+        applicationId 'ru.kamask.kskvoicetype'
         minSdk nativeMinSdk
         targetSdk 36
         versionCode 1
         versionName '0.1.0'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk.abiFilters.addAll(targets.keySet())
+    }
+
+    // Без свойства kskvoicetype.signing release собирается неподписанным.
+    if (signingFile) {
+        def signing = new Properties()
+        file(signingFile).withInputStream { signing.load(it) }
+        ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].each {
+            if (!signing[it]) {
+                throw new GradleException("No '${it}' in ${signingFile}")
+            }
+        }
+        signingConfigs.create('release') {
+            storeFile file(signing.storeFile)
+            storePassword signing.storePassword
+            keyAlias signing.keyAlias
+            keyPassword signing.keyPassword
+        }
+        buildTypes.release.signingConfig signingConfigs.release
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
     }
 
     buildFeatures {

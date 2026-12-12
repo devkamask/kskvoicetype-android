@@ -75,7 +75,7 @@ cargo test --offline --locked --manifest-path native/Cargo.toml
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
 ```
 
-Не запускай `./gradlew connectedAndroidTest`: после тестов Gradle удаляет приложение с устройства, а вместе с ним пропадают история и включённая служба специальных возможностей. Установи оба APK сам и запусти тест через `adb`:
+Не запускай `./gradlew connectedAndroidTest`: после тестов Gradle удаляет приложение с устройства, а вместе с ним пропадают история и включённая служба специальных возможностей. Установи оба APK сам и запусти тест через `adb`. Отладочная сборка устанавливается как `ru.kamask.kskvoicetype.debug` (release — `ru.kamask.kskvoicetype`), поэтому может стоять рядом с release, а тестовый пакет называется `ru.kamask.kskvoicetype.debug.test`. Имена классов остаются в Java-пакете `io.kskvoicetype.android`:
 
 ```bash
 adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
@@ -86,7 +86,7 @@ adb -s <serial> install -t -r app/build/outputs/apk/androidTest/debug/app-debug-
 ```
 
 ```bash
-adb -s <serial> shell am instrument -w -e class io.kskvoicetype.android.HistoryChecks io.kskvoicetype.android.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> shell am instrument -w -e class io.kskvoicetype.android.HistoryChecks ru.kamask.kskvoicetype.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 [HistoryChecks.java](../app/src/androidTest/java/io/kskvoicetype/android/HistoryChecks.java) использует отдельный файл базы. Ожидаемая строка — `OK (1 test)`; при ошибке будет `FAILURES!!!`. Android перезапускает процесс приложения для инструментального теста. Если после теста кнопка отсутствует, выключи и снова включи службу в специальных возможностях.
@@ -94,7 +94,7 @@ adb -s <serial> shell am instrument -w -e class io.kskvoicetype.android.HistoryC
 Подача WAV на эмуляторе ([FixtureAudioRun.java](../app/src/androidTest/java/io/kskvoicetype/android/FixtureAudioRun.java)) без аргумента `fixture_sessions` пропускается:
 
 ```bash
-adb -s <serial> shell am instrument -w -e class io.kskvoicetype.android.FixtureAudioRun -e fixture_sessions 5 io.kskvoicetype.android.test/androidx.test.runner.AndroidJUnitRunner
+adb -s <serial> shell am instrument -w -e class io.kskvoicetype.android.FixtureAudioRun -e fixture_sessions 5 ru.kamask.kskvoicetype.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 ## Проверки по мере реализации
