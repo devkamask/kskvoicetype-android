@@ -130,18 +130,13 @@ unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/|assets/'
 cargo test --offline --locked --manifest-path native/Cargo.toml
 ```
 
-JVM-тесты:
+JVM-тесты (что именно они проверяют — в [руководстве разработчика](development.md#jvm-тесты)):
 
-```sh
-M=app/src/main/java/io/kskvoicetype/android
-P=io.kskvoicetype.android
-javac -encoding UTF-8 -d build/jvm-tests $M/PcmWav.java tests/jvm/PcmWavTest.java && java -cp build/jvm-tests $P.PcmWavTest
-javac -encoding UTF-8 -cp $ANDROID_HOME/platforms/android-36/android.jar -d build/jvm-tests $M/PressGesture.java $M/InputField.java tests/jvm/DictationControlsTest.java && java -cp build/jvm-tests $P.DictationControlsTest
-javac -encoding UTF-8 -d build/jvm-tests $M/DraftPlacement.java tests/jvm/DraftPlacementTest.java && java -cp build/jvm-tests $P.DraftPlacementTest
-javac -encoding UTF-8 -d build/jvm-tests $M/DictationFinal.java tests/jvm/DictationFinalTest.java && java -cp build/jvm-tests $P.DictationFinalTest
+```bash
+./gradlew :app:testDebugUnitTest
 ```
 
-12 декабря 2026: сборка прошла, Rust-тесты (2 из 2) и все четыре JVM-теста прошли.
+12 декабря 2026: сборка прошла, Rust-тесты (2 из 2) и JVM-тесты (12 из 12) прошли.
 
 ## Подключение телефона
 
@@ -205,9 +200,4 @@ adb -s <serial> logcat -d -b crash | tail -50
 
 ### Инструментальный тест истории
 
-```bash
-adb -s <serial> install -t -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb -s <serial> shell am instrument -w io.kskvoicetype.android.test/io.kskvoicetype.android.HistoryChecks
-```
-
-Ожидаемая строка — `HistoryChecks passed`.
+Команды и ожидаемый вывод — в [руководстве разработчика](development.md#инструментальные-тесты-на-телефоне).

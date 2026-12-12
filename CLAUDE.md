@@ -11,7 +11,7 @@
 | `app/` | Android-приложение на Java и Android Views |
 | `native/` | Rust-обёртка над tinyasr и JNI |
 | `scripts/` | Подготовка исходников tinyasr и весов модели |
-| `tests/` | JVM-тесты и вспомогательные скрипты |
+| `tests/` | Вспомогательные скрипты; JVM-тесты — в `app/src/test` |
 | `docs/` | Документация; `docs/research/` — исследования, `docs/history/` — архив (может быть устаревшим) |
 
 Подробная карта кода и команды проверок — в [docs/development.md](docs/development.md). Ход работ и следующие задачи — в [docs/roadmap.md](docs/roadmap.md).

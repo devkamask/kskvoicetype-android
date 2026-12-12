@@ -30,7 +30,7 @@ android {
         targetSdk 36
         versionCode 1
         versionName '0.1.0'
-        testInstrumentationRunner 'io.kskvoicetype.android.HistoryChecks'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk.abiFilters.addAll(targets.keySet())
     }
 
@@ -85,6 +85,12 @@ def standNative = tasks.register('buildStandNative') {
             }.result.get()
         }
     }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.7.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.3.0'
 }
 
 tasks.named('preBuild').configure { dependsOn standNative }
