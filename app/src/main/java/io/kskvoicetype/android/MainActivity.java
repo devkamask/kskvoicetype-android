@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
         int padding = brand.size(R.dimen.page_margin);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.setBackgroundColor(getColor(R.color.brand_background));
         scroll.setOnApplyWindowInsetsListener((view, insets) -> {
             var bars = insets.getInsets(WindowInsets.Type.systemBars()
