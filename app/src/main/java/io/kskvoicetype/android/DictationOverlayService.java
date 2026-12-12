@@ -46,7 +46,7 @@ public final class DictationOverlayService extends AccessibilityService {
     private final Runnable hideDraft = this::clearDraft;
     private final AudioManager.OnModeChangedListener audioModeChanged = mode -> {
         if (mode != AudioManager.MODE_NORMAL) {
-            interruptDictation();
+            interruptDictation("audio_mode mode=" + mode);
         }
     };
     private final BroadcastReceiver screen = new BroadcastReceiver() {
@@ -54,7 +54,7 @@ public final class DictationOverlayService extends AccessibilityService {
         public void onReceive(Context context, Intent intent) {
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
                 main.removeCallbacks(updateFocus);
-                interruptDictation();
+                interruptDictation("screen_off");
                 setTarget(null);
             } else {
                 refreshFocus();
@@ -120,7 +120,9 @@ public final class DictationOverlayService extends AccessibilityService {
     public void onAccessibilityEvent(AccessibilityEvent event) {
         if (target != null && event.getEventType() == AccessibilityEvent.TYPE_VIEW_FOCUSED
                 && !target.equals(event.getSource())) {
-            interruptDictation();
+            interruptDictation("view_focused package=" + event.getPackageName()
+                    + " class=" + event.getClassName()
+                    + " sourceNull=" + (event.getSource() == null));
         }
         // Resolve focus from the current window, never from a delayed event's source.
         if (!main.hasCallbacks(updateFocus)) {
@@ -134,15 +136,15 @@ public final class DictationOverlayService extends AccessibilityService {
             @Override
             public void onStartInput(EditorInfo info, boolean restarting) {
                 composing = false;
-                logInterruptedEditor("input_started");
-                interruptDictation();
+                Log.i(TAG, "input started restarting=" + restarting + describe(info));
+                interruptDictation("input_started");
             }
 
             @Override
             public void onFinishInput() {
                 composing = false;
-                logInterruptedEditor("input_finished");
-                interruptDictation();
+                Log.i(TAG, "input finished" + describe(getCurrentInputEditorInfo()));
+                interruptDictation("input_finished");
             }
 
             @Override
@@ -150,9 +152,12 @@ public final class DictationOverlayService extends AccessibilityService {
                     int candidatesStart, int candidatesEnd) {
                 composing = candidatesStart >= 0 || candidatesEnd >= 0;
                 if (editorTarget != null
-                        && (composing || !editorTarget.selection().matchesPositions(start, end))) {
+                        && (composing || !editorTarget.selection().allowsUpdate(start, end))) {
                     // Keep recording the phrase, but revoke permission to insert it.
-                    Log.i(TAG, "insertion canceled reason=selection_changed");
+                    Log.i(TAG, "insertion canceled reason=selection_changed captured=["
+                            + editorTarget.selection() + "] old=" + oldStart + ".." + oldEnd
+                            + " new=" + start + ".." + end + " composing=" + composing
+                            + " candidates=" + candidatesStart + ".." + candidatesEnd);
                     pendingFinal.interrupt();
                 }
             }
@@ -178,12 +183,28 @@ public final class DictationOverlayService extends AccessibilityService {
                 && !TextUtils.equals(getPackageName(), focused.getPackageName())
                 && InputField.isEligible(focused.isEditable(), focused.isEnabled(),
                         focused.isVisibleToUser(), focused.isPassword(), focused.getInputType());
+        if (!eligible && target != null && pendingFinal != null) {
+            Log.i(TAG, "focus unavailable root=" + (root != null) + " " + describe(focused));
+        }
         return eligible ? focused : null;
+    }
+
+    private static String describe(AccessibilityNodeInfo node) {
+        return node == null ? "node=none" : "package=" + node.getPackageName()
+                + " class=" + node.getClassName() + " editable=" + node.isEditable()
+                + " enabled=" + node.isEnabled() + " visible=" + node.isVisibleToUser()
+                + " password=" + node.isPassword()
+                + " inputType=0x" + Integer.toHexString(node.getInputType());
+    }
+
+    private static String describe(EditorInfo info) {
+        return info == null ? " info=none" : " package=" + info.packageName
+                + " fieldId=" + info.fieldId + " inputType=0x" + Integer.toHexString(info.inputType);
     }
 
     private void setTarget(AccessibilityNodeInfo next) {
         if (target != null && !target.equals(next)) {
-            interruptDictation();
+            interruptDictation("target_changed next " + describe(next));
         }
         target = next;
         if (next != null && !attached) {
@@ -200,7 +221,11 @@ public final class DictationOverlayService extends AccessibilityService {
 
     private void startHold() {
         refreshFocus();
-        if (target == null || !gesture.hold()) {
+        if (target == null) {
+            Log.i(TAG, "hold ignored reason=no_target");
+            return;
+        }
+        if (!gesture.hold()) {
             return;
         }
         if (!MicrophoneService.hasPermission(this)) {
@@ -215,10 +240,12 @@ public final class DictationOverlayService extends AccessibilityService {
             return;
         }
         if (getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL) {
+            Log.i(TAG, "blocked reason=audio_mode");
             toast("Микрофон занят другим сеансом связи");
             return;
         }
         if (pendingFinal != null) {
+            Log.i(TAG, "insertion canceled reason=new_hold");
             pendingFinal.interrupt();
         }
         EditorTarget editor = captureEditor();
@@ -226,16 +253,9 @@ public final class DictationOverlayService extends AccessibilityService {
         String sessionId = UUID.randomUUID().toString();
         editorTarget = editor;
         pendingFinal = completion;
-        button.setLevel(0);
+        button.setRecording(true);
         clearDraft();
         recording = service.capture(new AudioCapture.Listener() {
-            @Override
-            public void onLevel(AudioCapture.Session session, float rms) {
-                if (recording == session) {
-                    button.setLevel(rms);
-                }
-            }
-
             @Override
             public void onDraft(AudioCapture.Session session, String text) {
                 if (displayed == session) {
@@ -245,6 +265,8 @@ public final class DictationOverlayService extends AccessibilityService {
 
             @Override
             public void onFinished(AudioCapture.Session session, String text, boolean failed) {
+                Log.i(TAG, "recognized length=" + text.length() + " failed=" + failed
+                        + " draftShown=" + (displayed == session));
                 DictationFinal.Result outcome = completion.finish(text, failed,
                         value -> saveFinal(sessionId, value),
                         value -> insertFinal(editor, service, value));
@@ -259,7 +281,7 @@ public final class DictationOverlayService extends AccessibilityService {
                 }
                 if (recording == session) {
                     recording = null;
-                    button.setLevel(-1);
+                    button.setRecording(false);
                 }
                 if (displayed != session) {
                     return;
@@ -267,7 +289,8 @@ public final class DictationOverlayService extends AccessibilityService {
                 if (failed) {
                     toast("Диктовка прервана");
                 }
-                if (text.isEmpty()) {
+                // Текст уже в поле — черновик не держим. Иначе показываем, что фраза ушла в историю.
+                if (text.isEmpty() || outcome == DictationFinal.Result.SENT) {
                     clearDraft();
                 } else {
                     showDraft(text);
@@ -281,16 +304,14 @@ public final class DictationOverlayService extends AccessibilityService {
 
     private EditorTarget captureEditor() {
         try {
-            return composing ? null : EditorTarget.capture(target, getInputMethod());
+            if (composing) {
+                Log.i(TAG, "editor not captured reason=composing");
+                return null;
+            }
+            return EditorTarget.capture(target, getInputMethod());
         } catch (RuntimeException error) {
             Log.w(TAG, "could not check editor at recording start", error);
             return null;
-        }
-    }
-
-    private void logInterruptedEditor(String reason) {
-        if (pendingFinal != null) {
-            Log.i(TAG, "insertion canceled reason=" + reason);
         }
     }
 
@@ -311,7 +332,11 @@ public final class DictationOverlayService extends AccessibilityService {
         if (editor == null || composing || MicrophoneService.active() != service
                 || !MicrophoneService.hasPermission(this)
                 || getSystemService(AudioManager.class).getMode() != AudioManager.MODE_NORMAL) {
-            Log.i(TAG, "insertion skipped reason=editor_or_microphone_unavailable");
+            Log.i(TAG, "insertion skipped reason=editor_or_microphone_unavailable editor="
+                    + (editor != null) + " composing=" + composing
+                    + " serviceActive=" + (MicrophoneService.active() == service)
+                    + " permission=" + MicrophoneService.hasPermission(this)
+                    + " audioMode=" + getSystemService(AudioManager.class).getMode());
             return false;
         }
         try {
@@ -321,11 +346,17 @@ public final class DictationOverlayService extends AccessibilityService {
             }
             var focused = findTarget();
             if (!editor.node().equals(focused) || !editor.selection().matchesNodeSelection(focused)) {
-                Log.i(TAG, "insertion skipped reason=focus_changed");
+                Log.i(TAG, "insertion skipped reason=focus_changed captured=["
+                        + editor.selection() + "] " + describe(focused) + (focused == null ? ""
+                        : " nodeSelection=" + focused.getTextSelectionStart() + ".."
+                                + focused.getTextSelectionEnd()));
                 return false;
             }
             // The connection belongs to the original editor. Android returns no delivery status.
+            Log.i(TAG, "commit length=" + text.length());
             editor.connection().commitText(text, 1, null);
+            // Пауза: часть приложений применяет ввод асинхронно.
+            main.postDelayed(() -> editor.logAfterCommit(text), 300);
             return true;
         } catch (RuntimeException error) {
             Log.w(TAG, "could not send final to editor", error);
@@ -333,12 +364,18 @@ public final class DictationOverlayService extends AccessibilityService {
         }
     }
 
-    private void interruptDictation() {
+    private void interruptDictation(String reason) {
         if (pendingFinal != null) {
+            Log.i(TAG, "insertion canceled reason=" + reason);
             pendingFinal.interrupt();
         }
         if (gesture != null) {
-            endGesture();
+            if (displayed != null) {
+                Log.i(TAG, "draft hidden reason=" + reason);
+            }
+            if (endGesture() == PressGesture.State.PENDING) {
+                Log.i(TAG, "press canceled reason=" + reason);
+            }
             clearDraft();
         }
     }
@@ -348,7 +385,7 @@ public final class DictationOverlayService extends AccessibilityService {
         if (recording != null) {
             recording.stop();
             recording = null;
-            button.setLevel(-1);
+            button.setRecording(false);
         }
         return gesture.end();
     }
@@ -436,6 +473,9 @@ public final class DictationOverlayService extends AccessibilityService {
         int gap = dp(8);
         int width = DraftPlacement.width(area.left, area.right, layout.x, layout.width, gap, dp(280));
         if (width < dp(48) || area.height() < dp(32)) {
+            if (draftPosition != null) {
+                Log.i(TAG, "draft hidden reason=no_space width=" + width + " height=" + area.height());
+            }
             detachDraft();
             return;
         }
@@ -477,7 +517,7 @@ public final class DictationOverlayService extends AccessibilityService {
     public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         if (button != null) {
-            interruptDictation();
+            interruptDictation("config_changed");
             placeOverlays();
             refreshFocus();
         }
@@ -485,14 +525,14 @@ public final class DictationOverlayService extends AccessibilityService {
 
     @Override
     public void onInterrupt() {
-        interruptDictation();
+        interruptDictation("service_interrupt");
     }
 
     @Override
     public void onDestroy() {
         main.removeCallbacksAndMessages(null);
         if (gesture != null) {
-            interruptDictation();
+            interruptDictation("destroy");
             setTarget(null);
         }
         if (screenReceiverRegistered) {
@@ -518,7 +558,7 @@ public final class DictationOverlayService extends AccessibilityService {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path surface = new Path();
         private final Drawable icon = getDrawable(R.drawable.ic_brand_microphone);
-        private float level = -1;
+        private boolean recordingNow;
 
         MicButton() {
             super(new ContextThemeWrapper(DictationOverlayService.this,
@@ -526,12 +566,12 @@ public final class DictationOverlayService extends AccessibilityService {
             setContentDescription("Микрофон KskVoiceType");
         }
 
-        void setLevel(float value) {
-            if ((level < 0) != (value < 0)) {
-                setContentDescription(value < 0 ? "Микрофон KskVoiceType" : "Идёт запись KskVoiceType");
+        void setRecording(boolean value) {
+            if (recordingNow != value) {
+                recordingNow = value;
+                setContentDescription(value ? "Идёт запись KskVoiceType" : "Микрофон KskVoiceType");
+                invalidate();
             }
-            level = value;
-            invalidate();
         }
 
         @Override
@@ -560,16 +600,8 @@ public final class DictationOverlayService extends AccessibilityService {
             canvas.drawCircle(center, center, radius, paint);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(ringWidth);
-            paint.setColor(getColor(level < 0 ? R.color.brand_primary : R.color.brand_recording));
+            paint.setColor(getColor(recordingNow ? R.color.brand_recording : R.color.brand_primary));
             canvas.drawCircle(center, center, ringRadius, paint);
-            if (level >= 0) {
-                float extent = Math.min(1, level * 5) * 360;
-                float meterRadius = ringRadius - 2 * ringWidth;
-                float inset = center - meterRadius;
-                paint.setColor(getColor(R.color.brand_primary));
-                canvas.drawArc(inset, inset, center + meterRadius, center + meterRadius,
-                        -90, extent, false, paint);
-            }
             int middle = Math.round(center);
             int iconSize = size(R.dimen.mic_icon_size);
             int iconStart = middle - iconSize / 2;
@@ -598,6 +630,7 @@ public final class DictationOverlayService extends AccessibilityService {
                 }
                 case MotionEvent.ACTION_UP -> {
                     if (recording != null && pendingFinal != null) {
+                        Log.i(TAG, "released");
                         pendingFinal.release();
                     }
                     if (endGesture() == PressGesture.State.DRAGGING) {
@@ -605,10 +638,12 @@ public final class DictationOverlayService extends AccessibilityService {
                     }
                 }
                 case MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                    String reason = event.getActionMasked() == MotionEvent.ACTION_CANCEL
+                            ? "action_cancel" : "pointer_down";
                     if (recording != null) {
-                        interruptDictation();
-                    } else {
-                        endGesture();
+                        interruptDictation(reason);
+                    } else if (endGesture() != PressGesture.State.IDLE) {
+                        Log.i(TAG, "press canceled reason=" + reason);
                     }
                 }
                 default -> { }

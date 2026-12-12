@@ -3,8 +3,9 @@ package io.kskvoicetype.android;
 record DraftPlacement(int x, int y, int width, int height) {
     static int width(int left, int right, int buttonX, int buttonWidth, int gap,
                      int preferredWidth) {
-        int leftSpace = buttonX - left - gap;
-        int rightSpace = right - buttonX - buttonWidth - gap;
+        // Отступ gap и от кнопки, и от края экрана.
+        int leftSpace = buttonX - left - 2 * gap;
+        int rightSpace = right - buttonX - buttonWidth - 2 * gap;
         return Math.max(0, Math.min(preferredWidth, Math.max(leftSpace, rightSpace)));
     }
 

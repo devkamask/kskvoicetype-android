@@ -33,7 +33,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
-    private static final String TAG = "KskWavStand";
+    private static final String TAG = "KskMain";
     private static final Executor WORKER = Executors.newSingleThreadExecutor();
     private static final int MICROPHONE_REQUEST = 1;
     private final BroadcastReceiver updates = new BroadcastReceiver() {
@@ -66,6 +66,7 @@ public final class MainActivity extends Activity {
         int padding = brand.size(R.dimen.page_margin);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.setBackgroundColor(getColor(R.color.brand_background));
         scroll.setOnApplyWindowInsetsListener((view, insets) -> {
             var bars = insets.getInsets(WindowInsets.Type.systemBars()
@@ -101,23 +102,25 @@ public final class MainActivity extends Activity {
         permissionSettings.setOnClickListener(view -> startActivity(
                 new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", getPackageName(), null))));
-        var wav = brand.card(content, R.dimen.space_large);
-        brand.text(wav, "WAV-стенд", R.style.TextAppearance_KskHeading, 0)
-                .setAccessibilityHeading(true);
-        run = brand.button(wav, BrandViews.Action.SECONDARY, R.dimen.space_large);
-        run.setText("Распознать ru.wav");
-        status = brand.text(wav, "Готово к запуску · русский WAV, 16 кГц",
-                R.style.TextAppearance_KskMuted, R.dimen.space_medium);
-        brand.text(wav, "Черновик", R.style.TextAppearance_KskMuted, R.dimen.space_large);
-        draft = brand.text(wav, "—", R.style.TextAppearance_KskBody, 0);
-        brand.text(wav, "Итог", R.style.TextAppearance_KskMuted, R.dimen.space_large);
-        result = brand.text(wav, "—", R.style.TextAppearance_KskBody, 0);
-        setContentView(scroll);
-
-        run.setOnClickListener(view -> startRecognition());
-        if (state == null && getIntent().getBooleanExtra("run_wav", false)) {
-            startRecognition();
+        // Стенд нужен только разработчику: ru.wav лежит в src/debug/assets.
+        if (BuildConfig.DEBUG) {
+            var wav = brand.card(content, R.dimen.space_large);
+            brand.text(wav, "WAV-стенд", R.style.TextAppearance_KskHeading, 0)
+                    .setAccessibilityHeading(true);
+            run = brand.button(wav, BrandViews.Action.SECONDARY, R.dimen.space_large);
+            run.setText("Распознать ru.wav");
+            status = brand.text(wav, "Готово к запуску · русский WAV, 16 кГц",
+                    R.style.TextAppearance_KskMuted, R.dimen.space_medium);
+            brand.text(wav, "Черновик", R.style.TextAppearance_KskMuted, R.dimen.space_large);
+            draft = brand.text(wav, "—", R.style.TextAppearance_KskBody, 0);
+            brand.text(wav, "Итог", R.style.TextAppearance_KskMuted, R.dimen.space_large);
+            result = brand.text(wav, "—", R.style.TextAppearance_KskBody, 0);
+            run.setOnClickListener(view -> startRecognition());
+            if (state == null && getIntent().getBooleanExtra("run_wav", false)) {
+                startRecognition();
+            }
         }
+        setContentView(scroll);
     }
 
     @Override

@@ -7,4 +7,5 @@
 **/build/
 /native/target/
 /local.properties
-/photo_2026-12-08_16-41-40.jpg
+*.jks
+*.keystore
