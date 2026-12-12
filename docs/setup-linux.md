@@ -183,7 +183,7 @@ adb devices -l
 
 ```bash
 adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk
-adb -s <serial> shell am start -n io.kskvoicetype.android/.MainActivity
+adb -s <serial> shell am start -n ru.kamask.kskvoicetype.debug/io.kskvoicetype.android.MainActivity
 ```
 
 ### Журнал
