@@ -152,7 +152,7 @@ public final class DictationOverlayService extends AccessibilityService {
                     int candidatesStart, int candidatesEnd) {
                 composing = candidatesStart >= 0 || candidatesEnd >= 0;
                 if (editorTarget != null
-                        && (composing || !editorTarget.selection().matchesPositions(start, end))) {
+                        && (composing || !editorTarget.selection().allowsUpdate(start, end))) {
                     // Keep recording the phrase, but revoke permission to insert it.
                     Log.i(TAG, "insertion canceled reason=selection_changed captured=["
                             + editorTarget.selection() + "] old=" + oldStart + ".." + oldEnd

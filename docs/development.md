@@ -56,6 +56,7 @@ WAV и микрофон подают блоки одного формата че
 - [PcmWavTest.java](../app/src/test/java/io/kskvoicetype/android/PcmWavTest.java) проверяет нормализацию амплитуды, пропуск блока метаданных с выравниванием и отказ при обрезанном файле или неподдерживаемом числе каналов. При замене декодера этот тест должен по-прежнему вызывать тот же путь, который использует приложение.
 - [DictationControlsTest.java](../app/src/test/java/io/kskvoicetype/android/DictationControlsTest.java) покрывает порог сдвига, отпускание до таймера, повторное удержание, отмену жеста и исключение парольных полей, включая поля веб-форм и числовой PIN.
 - [DraftPlacementTest.java](../app/src/test/java/io/kskvoicetype/android/DraftPlacementTest.java) проверяет оба края экрана, ограничение плашки клавиатурой и сужение в тесной области.
+- [EditorSelectionTest.java](../app/src/test/java/io/kskvoicetype/android/EditorSelectionTest.java) проверяет сверку выделения: известное смещение, смещение `-1` с пустым полем и из узла, несовпадающее выделение узла, а без смещения — тот же и изменённый текст, сдвиг курсора.
 - [DictationFinalTest.java](../app/src/test/java/io/kskvoicetype/android/DictationFinalTest.java) проверяет порядок сохранения и вставки, повторную финализацию, потерю цели, звонок, ошибку захвата и тишину.
 
 ## Rust-тесты
