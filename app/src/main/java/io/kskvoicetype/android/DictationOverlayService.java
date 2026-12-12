@@ -289,7 +289,8 @@ public final class DictationOverlayService extends AccessibilityService {
                 if (failed) {
                     toast("Диктовка прервана");
                 }
-                if (text.isEmpty()) {
+                // Текст уже в поле — черновик не держим. Иначе показываем, что фраза ушла в историю.
+                if (text.isEmpty() || outcome == DictationFinal.Result.SENT) {
                     clearDraft();
                 } else {
                     showDraft(text);
