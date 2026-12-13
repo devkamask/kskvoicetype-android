@@ -8,7 +8,9 @@
 
 ## Статус
 
-**1.0.0.** Диктовка проверена на Poco X7 Pro. Готовый APK — на [странице релизов](https://github.com/devkamask/kskvoicetype-android/releases/latest), его можно и [собрать из исходников](#сборка-из-исходников). [История изменений](CHANGELOG.md)
+**1.0.0.** Диктовка проверена на Poco X7 Pro. Приложение можно [собрать из исходников](#сборка-из-исходников).
+
+[Скачать APK с GitHub](https://github.com/devkamask/kskvoicetype-android/releases/download/v1.0.0/KskVoiceType-1.0.0.apk) · [Скачать APK с Gitea](https://git.kamask.ru/KamaSK/kskvoicetype-android/releases/download/v1.0.0/KskVoiceType-1.0.0.apk) · [История изменений](CHANGELOG.md)
 
 ## Диктовка и история
 
