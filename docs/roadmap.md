@@ -20,7 +20,7 @@
 
 **Выпущен 1.0.0 (12 декабря 2026).** [Релиз на GitHub](https://github.com/devkamask/kskvoicetype-android/releases/tag/v1.0.0), тег `v1.0.0`, `ru.kamask.kskvoicetype`, подпись собственным ключом (SHA-256 сертификата `adae9887…6d47e6`). Пользователь скачал APK с GitHub на Poco X7 Pro (Android 17, HyperOS 4), установил с нуля и проверил живую диктовку: работает. Дальше — пауза, новые доработки по мере идей пользователя.
 
-Ранее сделано: уборка документации, `CLAUDE.md`, ветка `development`, [исследование вставки и языка](research/insertion-and-language.md). Влиты LICENSE, THIRD-PARTY, CHANGELOG и новый README.
+Ранее сделано: уборка документации, `AGENTS.md`, ветка `development`, [исследование вставки и языка](research/insertion-and-language.md). Влиты LICENSE, THIRD-PARTY, CHANGELOG и новый README.
 
 Проверка на Poco X7 Pro (Android 17, HyperOS 4), живой микрофон, debug APK, собранный на Linux 12 декабря 2026 (проверял пользователь вручную, логи не снимались): вставка работает в Telegram, Max, Профи.ру, в YouDo в поле суммы (продиктованное «3000» вставлено цифрами) и в откликах. Не вставляется в Firefox и в чате YouDo с конкретным пользователем: текст распознаётся, плашка держится 1–2 секунды и исчезает, в поле ничего не появляется.
 
